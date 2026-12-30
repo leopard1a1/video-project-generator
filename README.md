@@ -1,6 +1,6 @@
 # 视频工程创建器（video-project-generator）
 
-一个离线、中文界面的 Windows 小工具：按照“视频工程基本样板”的目录约定创建新工程，并允许在程序内设计模板、根据描述生成 `说明.md`，再与样板目录安全地双向适配。第二版（2.0）增加默认工程名称、专属图标、本机快捷方式和本机代码签名支持。
+一个离线、中文界面的 Windows 小工具：按照“视频工程基本样板”的目录约定创建新工程，并允许在程序内设计模板、根据描述生成 `说明.md`，再与样板目录安全地双向适配。首次 GitHub 发布的 `1.0.0` 版本（开发过程文档称为第二版）增加默认工程名称、专属图标、本机快捷方式和本机代码签名支持。
 
 程序是手工复制样板的可选替代方案，不是使用样板的前提。随工程生成的 `说明.md` 保留模板标记，仍可直接阅读、手工编辑或在文本编辑器中查看。
 
@@ -25,6 +25,8 @@
 - `tools\generate_icon.py` 是开发时重新生成图标的可选工具，需要 Python 和 Pillow；构建只使用已提交的 `assets\app.ico`，CI 不依赖 Python。
 
 ## 第二版文档
+
+> 版本说明：需求确认稿、PRD 和开发计划中的“第二版”是开发迭代编号；程序文件版本和首次 GitHub Release 统一使用 `1.0.0` / `v1.0.0`。
 
 - [第二版需求确认稿](各版本需求确认稿件/第二版_需求确认稿.md)
 - [第二版产品需求文档（PRD）](各版本产品需求文档_PRD/第二版_PRD.md)
@@ -179,7 +181,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\create-shortcut.ps
 powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
 ```
 
-输出：`dist\VideoProjectGenerator.exe`。构建脚本查找系统自带 `csc.exe`，编译 `src\**\*.cs`（含 `AssemblyInfo.cs` 的 2.0.0.0 版本信息），嵌入 `templates\default-template.json` 和 `assets\app.ico`，并把 `assets\app.ico` 作为 Win32 图标。若检测到本机签名证书/参数则自动签名；无证书的默认构建会警告并产出未签名 exe，供无私钥 CI 使用。
+输出：`dist\VideoProjectGenerator.exe`。构建脚本查找系统自带 `csc.exe`，编译 `src\**\*.cs`（含 `AssemblyInfo.cs` 的 1.0.0.0 版本信息），嵌入 `templates\default-template.json` 和 `assets\app.ico`，并把 `assets\app.ico` 作为 Win32 图标。若检测到本机签名证书/参数则自动签名；无证书的默认构建会警告并产出未签名 exe，供无私钥 CI 使用。
 
 - 强制签名构建：`.\build.ps1 -RequireSignature`
 - 明确生成未签名构建：`.\build.ps1 -SkipSign`
@@ -248,6 +250,13 @@ video-project-generator/
 - Actions 运行环境没有本机私钥，上传的产物是**未签名测试产物**；可直接下载用于功能测试。要公开分发并消除陌生电脑的未知发布者提示，需另行取得 CA 证书并在受控环境签名后再发布。
 - 测试不依赖本机 E 盘样板、本机用户状态、证书或快捷方式；本机签名验收脚本不进入 CI 必需步骤。
 - 仓库使用 `main` 分支；提交身份只配置在该仓库本地（作者名 `leopard1a1`，邮箱使用 GitHub noreply 地址），不修改全局 Git 配置。推送到 GitHub 时由 Git Credential Manager 完成当前用户的浏览器授权。
+
+## 发布版本
+
+- 首次 GitHub 发布：`v1.0.0`，程序文件版本为 `1.0.0.0`。
+- Release 附件包含本机有效自签名的 `VideoProjectGenerator.exe` 和 `SHA256SUMS.txt`；源码 zip/tar.gz 由 GitHub 自动提供。
+- 附件使用本机自签名证书，只在当前构建者的电脑受信任；其他电脑下载后仍可能显示未知发布者，请用 SHA-256 校验文件完整性。
+- Release 位于仓库的 Releases 页面；仓库当前为私有，只有有权限访问仓库的人可以下载。
 
 ## 许可证
 
