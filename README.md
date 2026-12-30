@@ -1,6 +1,6 @@
 # 视频工程创建器（video-project-generator）
 
-一个离线、中文界面的 Windows 小工具：按照“视频工程基本样板”的目录约定创建新工程，并允许在程序内设计模板、根据描述生成 `说明.md`，再与样板目录安全地双向适配。首次 GitHub 发布的 `1.0.0` 版本（开发过程文档称为第二版）增加默认工程名称、专属图标、本机快捷方式和本机代码签名支持。
+一个离线、中文界面的 Windows 小工具：按照“视频工程基本样板”的目录约定创建新工程，并允许在程序内设计模板、根据描述生成 `说明.md`，再与样板目录安全地双向适配。首次 GitHub 发布的 `1.0.0` 版本（开发过程文档称为第二版）增加默认工程名称、专属图标、本机快捷方式和本机代码签名支持；当前 `1.1.0` 版本新增系统托盘图标和菜单。
 
 程序是手工复制样板的可选替代方案，不是使用样板的前提。随工程生成的 `说明.md` 保留模板标记，仍可直接阅读、手工编辑或在文本编辑器中查看。
 
@@ -12,6 +12,7 @@
 - **双向适配**：程序侧模板和关联的样板目录都可以独立修改。程序用“上次同步基线”做三方比较，检测任一侧变化，冲突时展示两边差异，由用户确认以哪一侧为准。
 - **安全写入**：写入样板目录前备份原 `说明.md`；不删除非空目录；不删除、不复制样板目录中不属于模板的额外文件；写入失败尽量回滚。
 - **程序图标和快捷方式**：exe 与窗口使用视频主题图标；提供脚本在项目根目录和当前用户桌面创建 `视频工程创建器.lnk`。
+- **系统托盘图标**：程序运行期间在通知区域显示图标；左键可恢复并激活主窗口，右键菜单支持“显示主窗口”“隐藏到托盘”“退出”。
 - **代码签名**：构建脚本在检测到本机签名证书时自动签名；提供本机自签名证书初始化和验证脚本，并保留以后改用 CA 证书/PFX 的签名入口。
 - **本地运行**：不联网、不需要管理员权限、运行时不依赖 Python/SDK/NuGet/第三方运行库。
 - **不做自动文件分类**：不会按扩展名或内容扫描、移动或自动归类素材。
@@ -143,13 +144,30 @@ Remove-Item Env:\VPG_SIGN_PFX_PASSWORD
 
 - 图标源生成脚本：`tools\generate_icon.py`（开发时可选），产物为 `assets\app.ico`（16/20/24/32/40/48/64/128/256 像素）和 `assets\app-icon-256.png`。重新生成需要 Python + Pillow；构建只用已提交的 ICO。
 - 构建把图标嵌入 exe 的 Win32 图标和托管资源，主窗口、模板编辑器、同步预览及说明预览均使用同一图标。
-- 创建/更新本机快捷方式（需先完成构建）：
+- 推荐先安装本机可执行副本到 `%LOCALAPPDATA%\Programs\VideoProjectGenerator\`，并创建/更新项目根目录与桌面快捷方式（需先完成签名构建）：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\install-local.ps1
+```
+
+  安装脚本复制已签名的 `dist\VideoProjectGenerator.exe` 和 `SHA256SUMS.txt`，核对哈希一致，并让快捷方式指向安装副本。若项目目录带有 Windows Low Integrity（低位）完整性标签（例如某些沙箱/代理工作区构建产物），从项目目录直接运行可能无法写入通知区域或用户数据目录；安装到普通 LocalAppData 目录后运行可避免该限制。
+- 在没有完整性标签的普通目录中，也可以直接创建/更新指向 `dist\VideoProjectGenerator.exe` 的快捷方式：
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\create-shortcut.ps1
 ```
 
   会在项目根目录和当前用户桌面各创建 `视频工程创建器.lnk`：目标为 `dist\VideoProjectGenerator.exe`，工作目录为 `dist`，图标为 exe，描述为“视频工程创建器”。脚本重复运行会安全更新指向本程序的同名快捷方式；若同名项指向其他程序则警告并保留原项。`.lnk` 不提交 Git；移动项目或在其他电脑克隆后需重新运行脚本。
+
+## 托盘图标
+
+- 主窗口显示后，通知区域立即出现“视频工程创建器”托盘图标；图标复用 `assets\app.ico`，不是单独的新图标。
+- 主窗口标题显示程序版本号（例如“视频工程创建器 1.1.0”），可用于确认当前运行的确实是带托盘功能的新版；如果托盘初始化失败，程序会弹出明确错误信息而不是静默忽略。
+- 左键单击或双击托盘图标，会显示、还原并激活主窗口。右键菜单提供“显示主窗口”“隐藏到托盘”“退出”。
+- “隐藏到托盘”只隐藏主窗口，程序继续运行，任务栏按钮消失；托盘图标保留，可随时恢复。该命令在没有模态对话框时可用。
+- 模板编辑器或同步预览等模态对话框打开时，“隐藏到托盘”和“退出”不可用，避免绕过未保存修改确认；此时“显示主窗口”只会激活当前对话框。
+- 最小化按钮仍是普通最小化到任务栏；关闭主窗口仍是退出程序并清理托盘图标，不改为后台驻留。
+- Windows 11 可能把新托盘图标收进右下角的 `^` 隐藏图标面板，可在面板中调整，或在“设置 → 个性化 → 任务栏 → 其他系统托盘图标”中开启显示。程序不会修改系统全局任务栏设置，也不会开机自启或弹出气泡通知。
 
 ## 数据与隐私
 
@@ -169,6 +187,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\create-shortcut.ps
 - 冲突解决以整侧为准，不做逐字段自动合并；预览会列出双方差异，便于手工调整。
 - 不做后台实时监视；在启动、进入相关页面、点击刷新或操作完成后检测。
 - 不做文件自动识别、自动分类或自动移动。
+- 不做开机自启、托盘气泡、单实例限制、自动更新或安装器；关闭主窗口即退出，不驻留托盘。
 - Windows 专用 .NET Framework WinForms 工具；未提供安装器或自动更新。本机自签名不使其他电脑信任该发布者。
 - 项目名字为空的自动名称是 `Video_yyyyMMdd`；自动模式下跨本地午夜后会在重新激活窗口、修改项目名字或点击恢复默认时更新日期。
 - 不修改、移动或删除任何已有视频素材、PR 工程等业务文件。
@@ -203,7 +222,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\run-tests.ps1 -Templ
 
 核心测试覆盖模板生成/解析往返、默认工程名称格式与文件名安全处理、创建与校验、说明错误处理、状态损坏保护、双向同步、冲突、非空目录保护和不一致状态。
 
-界面冒烟测试在本进程内创建真实 WinForms 窗体，验证主窗口、新增项目名字/工程名称字段的自动、手动修改、清空、恢复默认联动、窗口图标、模板编辑器、同步预览可创建、可交互并保存，并在 `tests\bin\ui-screens\` 输出窗口截图（该目录被 Git 忽略）：
+界面冒烟测试在本进程内创建真实 WinForms 窗体，验证主窗口、新增项目名字/工程名称字段的自动、手动修改、清空、恢复默认联动、窗口图标、托盘图标与菜单、隐藏/恢复、模态状态保护和退出清理，以及模板编辑器、同步预览可创建、可交互并保存，并在 `tests\bin\ui-screens\` 输出窗口截图（该目录被 Git 忽略）。Windows CI 会在核心测试之后运行该冒烟测试：
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\run-ui-smoke.ps1
@@ -223,7 +242,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\verify-local-setup.p
 video-project-generator/
 ├─ src/
 │  ├─ Program.cs / MainForm.cs / TemplateEditorForm.cs / SyncPreviewForm.cs
-│  ├─ AppIcon.cs / AssemblyInfo.cs
+│  ├─ AppIcon.cs / TrayIconController.cs / AssemblyInfo.cs
 │  └─ Core/
 │     ├─ TemplateModel.cs / TemplateValidator.cs
 │     ├─ MarkdownTemplateCodec.cs
@@ -233,7 +252,7 @@ video-project-generator/
 ├─ templates/default-template.json
 ├─ assets/app.ico / app-icon-256.png
 ├─ tools/generate_icon.py
-├─ scripts/setup-local-signing.ps1 / sign.ps1 / create-shortcut.ps1
+├─ scripts/setup-local-signing.ps1 / sign.ps1 / create-shortcut.ps1 / install-local.ps1
 ├─ tests/
 ├─ 各版本需求确认稿件/第二版_需求确认稿.md
 ├─ 各版本产品需求文档_PRD/第二版_PRD.md
@@ -246,7 +265,7 @@ video-project-generator/
 ## GitHub 与 CI
 
 - 源码仓库只跟踪源码、模板/图标资源、测试、构建脚本和文档；`dist/`、`tests/bin/`、`*.exe`、`*.lnk`、证书/私钥/PFX 材料被 `.gitignore` 排除。
-- 推送到 GitHub 后，`.github/workflows/windows-ci.yml` 会在 push、pull request 和手动触发时运行核心测试、构建 exe，并上传 `VideoProjectGenerator` 构建产物；不会自动发布 Release。
+- 推送到 GitHub 后，`.github/workflows/windows-ci.yml` 会在 push、pull request 和手动触发时运行核心测试、界面冒烟测试、构建 exe，并上传 `VideoProjectGenerator` 构建产物；不会自动发布 Release。
 - Actions 运行环境没有本机私钥，上传的产物是**未签名测试产物**；可直接下载用于功能测试。要公开分发并消除陌生电脑的未知发布者提示，需另行取得 CA 证书并在受控环境签名后再发布。
 - 测试不依赖本机 E 盘样板、本机用户状态、证书或快捷方式；本机签名验收脚本不进入 CI 必需步骤。
 - 仓库使用 `main` 分支；提交身份只配置在该仓库本地（作者名 `leopard1a1`，邮箱使用 GitHub noreply 地址），不修改全局 Git 配置。推送到 GitHub 时由 Git Credential Manager 完成当前用户的浏览器授权。
@@ -254,6 +273,7 @@ video-project-generator/
 ## 发布版本
 
 - 首次 GitHub 发布：`v1.0.0`，程序文件版本为 `1.0.0.0`。
+- 当前 GitHub 发布：`v1.1.0`，程序文件版本为 `1.1.0.0`，新增系统托盘图标和菜单；保留 `v1.0.0` 发布和附件不变。
 - Release 附件包含本机有效自签名的 `VideoProjectGenerator.exe` 和 `SHA256SUMS.txt`；源码 zip/tar.gz 由 GitHub 自动提供。
 - 附件使用本机自签名证书，只在当前构建者的电脑受信任；其他电脑下载后仍可能显示未知发布者，请用 SHA-256 校验文件完整性。
 - Release 位于仓库的 Releases 页面；仓库当前为私有，只有有权限访问仓库的人可以下载。

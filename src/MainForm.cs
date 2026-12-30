@@ -38,6 +38,7 @@ namespace VideoProjectGenerator
         private Button chooseDirectoryButton;
         private Button refreshButton;
         private Button syncPreviewButton;
+        private TrayIconController tray;
 
         public MainForm()
             : this(new AppStateStore(null))
@@ -47,7 +48,8 @@ namespace VideoProjectGenerator
         internal MainForm(AppStateStore store)
         {
             this.store = store;
-            Text = "视频工程创建器";
+            Version version = typeof(MainForm).Assembly.GetName().Version;
+            Text = "视频工程创建器 " + version.Major + "." + version.Minor + "." + version.Build;
             Icon = AppIcon.Load();
             StartPosition = FormStartPosition.CenterScreen;
             ClientSize = new Size(900, 650);
@@ -65,6 +67,70 @@ namespace VideoProjectGenerator
                     UpdateTargetPreview();
                 }
             };
+        }
+
+        internal TrayIconController Tray
+        {
+            get { return tray; }
+        }
+
+        protected override void OnShown(EventArgs e)
+        {
+            base.OnShown(e);
+            if (tray != null)
+            {
+                return;
+            }
+            TrayIconController created = null;
+            try
+            {
+                created = new TrayIconController(this, "视频工程创建器", AppIcon.Load());
+                created.Show();
+                tray = created;
+            }
+            catch (Exception ex)
+            {
+                if (created != null)
+                {
+                    created.Dispose();
+                }
+                tray = null;
+                try
+                {
+                    MessageBox.Show(
+                        "系统托盘图标初始化失败：" + ex.Message + "\n\n请尝试重新启动程序；如果问题持续出现，请反馈此错误信息。",
+                        "视频工程创建器",
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Warning);
+                }
+                catch
+                {
+                }
+            }
+        }
+
+        protected override void OnFormClosed(FormClosedEventArgs e)
+        {
+            DisposeTray();
+            base.OnFormClosed(e);
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                DisposeTray();
+            }
+            base.Dispose(disposing);
+        }
+
+        private void DisposeTray()
+        {
+            if (tray != null)
+            {
+                tray.Dispose();
+                tray = null;
+            }
         }
 
         private void BuildLayout()

@@ -15,6 +15,8 @@ New-Item -ItemType Directory -Force -Path $bin | Out-Null
 $testExe = Join-Path $bin 'VideoProjectGeneratorUiTests.exe'
 $sources = @(Get-ChildItem -LiteralPath (Join-Path $root 'src\Core') -Filter '*.cs' | ForEach-Object { $_.FullName })
 $sources += (Join-Path $root 'src\AppIcon.cs')
+$sources += (Join-Path $root 'src\AssemblyInfo.cs')
+$sources += (Join-Path $root 'src\TrayIconController.cs')
 $sources += (Join-Path $root 'src\MainForm.cs')
 $sources += (Join-Path $root 'src\TemplateEditorForm.cs')
 $sources += (Join-Path $root 'src\SyncPreviewForm.cs')

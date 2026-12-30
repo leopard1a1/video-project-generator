@@ -3,6 +3,7 @@ Add-Type -AssemblyName System.Drawing
 
 $root = Split-Path -Parent $PSScriptRoot
 $exe = Join-Path $root 'dist\VideoProjectGenerator.exe'
+$installedExe = Join-Path $env:LOCALAPPDATA 'Programs\VideoProjectGenerator\VideoProjectGenerator.exe'
 $ico = Join-Path $root 'assets\app.ico'
 $infoPath = Join-Path $env:LOCALAPPDATA 'VideoProjectGenerator\signing\local-signing-info.json'
 $failures = 0
@@ -66,6 +67,19 @@ if (Test-Path -LiteralPath $infoPath) {
             Check $true 'exe 无 Zone.Identifier'
         }
     }
+
+    Write-Host ''
+    Write-Host '== 本机安装副本 =='
+    Check (Test-Path -LiteralPath $installedExe) ('安装副本存在：' + $installedExe)
+    if (Test-Path -LiteralPath $installedExe) {
+        $installedSignature = Get-AuthenticodeSignature -LiteralPath $installedExe
+        Check ($installedSignature.Status -eq 'Valid') ('安装副本签名状态为 Valid（实际：' + $installedSignature.Status + '）')
+        if (Test-Path -LiteralPath $exe) {
+            $distHash = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash
+            $installedHash = (Get-FileHash -LiteralPath $installedExe -Algorithm SHA256).Hash
+            Check ($distHash -eq $installedHash) '安装副本与构建产物 SHA-256 一致'
+        }
+    }
 }
 
 Write-Host ''
@@ -98,7 +112,7 @@ if (Test-Path -LiteralPath $exe) {
 
 Write-Host ''
 Write-Host '== 快捷方式 =='
-$exePath = if (Test-Path -LiteralPath $exe) { (Resolve-Path -LiteralPath $exe).Path } else { $exe }
+$exePath = if (Test-Path -LiteralPath $installedExe) { (Resolve-Path -LiteralPath $installedExe).Path } elseif (Test-Path -LiteralPath $exe) { (Resolve-Path -LiteralPath $exe).Path } else { $exe }
 $dist = Split-Path -Parent $exePath
 $desktop = [Environment]::GetFolderPath('Desktop')
 $locations = @((Join-Path $root '视频工程创建器.lnk'), (Join-Path $desktop '视频工程创建器.lnk'))

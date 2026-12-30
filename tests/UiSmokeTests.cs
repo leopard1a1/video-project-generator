@@ -47,7 +47,7 @@ namespace VideoProjectGenerator.UiTests
                     Application.DoEvents();
                     form.Refresh();
                     Application.DoEvents();
-                    Check(form.Text == "视频工程创建器", "主窗口可创建并显示");
+                    Check(form.Text == "视频工程创建器 1.1.0", "主窗口标题显示当前版本并可创建显示");
                     Label info = (Label)Reflect(form, "templateInfoLabel");
                     Check(info.Text.Contains("当前模板"), "主窗口显示当前模板信息");
                     SyncEvaluation eval = (SyncEvaluation)Reflect(form, "evaluation");
@@ -90,7 +90,79 @@ namespace VideoProjectGenerator.UiTests
                     tabs.SelectedIndex = 1;
                     Application.DoEvents();
                     SaveVoid(form, screenshotDir, "ui-main-sync.png");
-                    form.Close();
+
+                    TrayIconController tray = form.Tray;
+                    Check(tray != null, "显示主窗口后已创建托盘控制器");
+                    ToolStripMenuItem exitItem = null;
+                    if (tray != null)
+                    {
+                        Check(tray.Visible, "托盘图标已设为可见");
+                        Check(tray.NotifyIcon.Icon != null, "托盘图标不为空");
+                        Check(tray.NotifyIcon.Text == "视频工程创建器", "托盘提示文字为程序名");
+                        Check(tray.Menu.Items.Count == 4, "托盘菜单包含三个命令和一个分隔线");
+                        ToolStripMenuItem showItem = FindMenuItem(tray.Menu, "显示主窗口");
+                        ToolStripMenuItem hideItem = FindMenuItem(tray.Menu, "隐藏到托盘");
+                        exitItem = FindMenuItem(tray.Menu, "退出");
+                        Check(showItem != null && hideItem != null && exitItem != null, "托盘菜单项文字正确");
+
+                        if (showItem != null && hideItem != null && exitItem != null)
+                        {
+                            tray.RefreshMenuState();
+                            Check(hideItem.Enabled && exitItem.Enabled, "窗口可见时隐藏和退出命令可用");
+
+                            hideItem.PerformClick();
+                            Application.DoEvents();
+                            Check(!form.Visible, "点击“隐藏到托盘”后主窗口隐藏");
+                            Check(tray.Visible, "主窗口隐藏后托盘图标仍可见");
+                            tray.RefreshMenuState();
+                            Check(!hideItem.Enabled && exitItem.Enabled, "隐藏后仅隐藏命令不可用，退出仍可用");
+
+                            MethodInfo mouseClick = typeof(TrayIconController).GetMethod(
+                                "NotifyIcon_MouseClick",
+                                BindingFlags.Instance | BindingFlags.NonPublic);
+                            mouseClick.Invoke(
+                                tray,
+                                new object[] { tray.NotifyIcon, new MouseEventArgs(MouseButtons.Left, 1, 0, 0, 0) });
+                            Application.DoEvents();
+                            Check(form.Visible, "左键点击托盘图标后主窗口恢复显示");
+                            Check(form.WindowState != FormWindowState.Minimized, "恢复显示后窗口不是最小化状态");
+
+                            form.WindowState = FormWindowState.Minimized;
+                            Application.DoEvents();
+                            showItem.PerformClick();
+                            Application.DoEvents();
+                            Check(form.Visible && form.WindowState == FormWindowState.Normal, "显示命令可还原最小化窗口");
+
+                            form.Enabled = false;
+                            tray.RefreshMenuState();
+                            Check(!hideItem.Enabled && !exitItem.Enabled, "主窗口被模态对话框禁用时隐藏和退出命令不可用");
+                            tray.ShowOwnerWindow();
+                            Application.DoEvents();
+                            Check(form.Visible, "模态状态下托盘命令不会隐藏或关闭主窗口");
+                            form.Enabled = true;
+                            tray.RefreshMenuState();
+                            Check(hideItem.Enabled && exitItem.Enabled, "模态状态结束后隐藏和退出命令恢复可用");
+                        }
+                    }
+
+                    if (tray != null)
+                    {
+                        tray.HideOwnerWindow();
+                        Application.DoEvents();
+                        Check(!form.Visible && tray.Visible, "可从托盘隐藏窗口并保留图标");
+                        tray.RefreshMenuState();
+                        if (exitItem != null)
+                        {
+                            exitItem.PerformClick();
+                        }
+                        Application.DoEvents();
+                        Check(!tray.Visible, "从托盘退出后托盘图标不再可见");
+                        Check(form.Tray == null, "退出后托盘控制器已清理");
+                    }
+                    else
+                    {
+                        form.Close();
+                    }
                 }
 
                 using (TemplateEditorForm editor = new TemplateEditorForm(state, store))
@@ -209,6 +281,19 @@ namespace VideoProjectGenerator.UiTests
                 if (nested != null)
                 {
                     return nested;
+                }
+            }
+            return null;
+        }
+
+        private static ToolStripMenuItem FindMenuItem(ContextMenuStrip menu, string text)
+        {
+            foreach (ToolStripItem item in menu.Items)
+            {
+                ToolStripMenuItem menuItem = item as ToolStripMenuItem;
+                if (menuItem != null && menuItem.Text == text)
+                {
+                    return menuItem;
                 }
             }
             return null;

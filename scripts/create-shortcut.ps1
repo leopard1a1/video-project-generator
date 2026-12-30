@@ -12,6 +12,19 @@ if (-not (Test-Path -LiteralPath $ExePath)) {
 }
 $ExePath = (Resolve-Path -LiteralPath $ExePath).Path
 $distDirectory = Split-Path -Parent $ExePath
+$ownedTargets = @()
+foreach ($candidate in @(
+    $ExePath,
+    (Join-Path $root 'dist\VideoProjectGenerator.exe'),
+    (Join-Path $env:LOCALAPPDATA 'Programs\VideoProjectGenerator\VideoProjectGenerator.exe')
+)) {
+    try {
+        if ($candidate -and (Test-Path -LiteralPath $candidate)) {
+            $ownedTargets += [System.IO.Path]::GetFullPath($candidate)
+        }
+    } catch {
+    }
+}
 $desktop = [Environment]::GetFolderPath('Desktop')
 if (-not $desktop -or -not (Test-Path -LiteralPath $desktop)) {
     throw 'The current user Desktop folder could not be located.'
@@ -34,7 +47,14 @@ function New-OrUpdate-Shortcut {
         } catch {
             $existingTarget = ''
         }
-        if (-not $existingTarget -or -not [string]::Equals($existingTarget, $ExePath, [System.StringComparison]::OrdinalIgnoreCase)) {
+        $isOwned = $false
+        foreach ($owned in $ownedTargets) {
+            if ([string]::Equals($existingTarget, $owned, [System.StringComparison]::OrdinalIgnoreCase)) {
+                $isOwned = $true
+                break
+            }
+        }
+        if (-not $existingTarget -or -not $isOwned) {
             Write-Warning ("Skip existing shortcut that points to another target: " + $linkPath + " -> " + $existing.TargetPath)
             return $false
         }
