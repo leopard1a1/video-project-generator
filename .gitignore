@@ -1,0 +1,33 @@
+# Local build and test output
+/dist/
+/tests/bin/
+*.exe
+*.pdb
+*.dll
+
+# Local Windows launchers and compiled binaries (distributed through Releases/Actions artifacts)
+*.lnk
+
+# Editor and user-specific files
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.tmp
+*.log
+__pycache__/
+*.pyc
+
+# Signing material is local-only. Never commit private keys, PFX files or exported certificates.
+*.pfx
+*.p12
+*.pvk
+*.key
+*.cer
+signing.local.*
+/signing-local/
+
+# Windows shell metadata
+Thumbs.db
+Desktop.ini
